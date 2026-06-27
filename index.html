@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Sopa de Letras</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Georgia', serif;
+    background: linear-gradient(135deg, #fce4ec 0%, #fff3e0 50%, #f3e5f5 100%);
+    min-height: 100vh;
+    padding: 20px;
+    color: #4a148c;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .container { max-width: 500px; margin: 0 auto; }
+  h1 {
+    text-align: center;
+    font-size: 1.8em;
+    margin-bottom: 10px;
+    color: #ad1457;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+  }
+  .subtitle {
+    text-align: center;
+    font-style: italic;
+    margin-bottom: 20px;
+    color: #6a1b9a;
+    font-size: 0.95em;
+  }
+  .progress {
+    text-align: center;
+    margin-bottom: 15px;
+    font-weight: bold;
+    color: #6a1b9a;
+    font-size: 1.1em;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    gap: 2px;
+    background: rgba(255,255,255,0.5);
+    padding: 6px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    margin-bottom: 20px;
+  }
+  .cell {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: white;
+    border-radius: 4px;
+    font-weight: bold;
+    font-size: clamp(10px, 2.8vw, 14px);
+    color: #4a148c;
+    cursor: pointer;
+    transition: all 0.15s;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  }
+  .cell.selecting {
+    background: #ffb74d;
+    color: white;
+    transform: scale(1.08);
+  }
+  .cell.found {
+    background: linear-gradient(135deg, #ec407a, #ab47bc);
+    color: white;
+    animation: pop 0.4s;
+  }
+  @keyframes pop {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.25); }
+    100% { transform: scale(1); }
+  }
+  .clues {
+    background: rgba(255,255,255,0.7);
+    padding: 15px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  }
+  .clues h2 {
+    font-size: 1.2em;
+    margin-bottom: 10px;
+    color: #ad1457;
+  }
+  .clue {
+    padding: 10px;
+    margin-bottom: 8px;
+    background: rgba(255,255,255,0.6);
+    border-radius: 8px;
+    border-left: 4px solid #ab47bc;
+    transition: all 0.3s;
+    font-size: 0.95em;
+    line-height: 1.4;
+  }
+  .clue.found {
+    background: rgba(76, 175, 80, 0.2);
+    border-left-color: #4caf50;
+    text-decoration: line-through;
+    opacity: 0.7;
+  }
+  .modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal.show { display: flex; }
+  .modal-content {
+    background: linear-gradient(135deg, #fff3e0, #fce4ec);
+    padding: 30px 25px;
+    border-radius: 20px;
+    max-width: 420px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    animation: slideUp 0.5s;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(50px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .modal h2 {
+    color: #ad1457;
+    margin-bottom: 15px;
+    font-size: 1.6em;
+  }
+  .modal .quote {
+    font-style: italic;
+    font-size: 1.05em;
+    color: #4a148c;
+    margin: 20px 0;
+    padding: 18px;
+    background: rgba(255,255,255,0.7);
+    border-radius: 10px;
+    border-left: 4px solid #ec407a;
+    line-height: 1.5;
+  }
+  .modal .author {
+    font-weight: bold;
+    color: #ad1457;
+    margin-top: 12px;
+    font-style: normal;
+  }
+  .modal button {
+    margin-top: 20px;
+    padding: 12px 30px;
+    background: linear-gradient(135deg, #ec407a, #ab47bc);
+    color: white;
+    border: none;
+    border-radius: 25px;
+    font-size: 1em;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: bold;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  }
+  .modal button:active { transform: scale(0.95); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>✈️ Sopa de Letras ✝️</h1>
+  <p class="subtitle">Desliza el dedo sobre las letras para descubrir las clases de oracion</p>
+  <div class="progress" id="progress">0 / 12 palabras</div>
+  <div class="grid" id="grid"></div>
+  <div class="clues">
+    <h2>📜 Pistas</h2>
+    <div id="clueList"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-content">
+    <h2>🎉 ¡Lo Lograste! 🎉</h2>
+    <p>Es importante que practiques todos estos tipos de oracion.</p>
+    <div class="quote">
+      "La oración es la armadura del alma, un rescate para el dinero, la defensa contra los demonios, el escudo contra la tentación, el piloto para los marineros, el puerto para los que sufren... La oración es un arma potente, un tesoro que nunca se agota, una mina que nunca se vacía, un cielo que no se nubla, una tormenta que pasa. Ella es la raíz, la fuente, la madre de mil bendiciones."
+      <div class="author">— Juan Pablo II</div>
+    </div>
+    <p style="margin-top: 15px; line-height: 1.5;">
+    Es importante trabajar tu relacion con Dios para <strong>ESCUCHARLO</strong>. 
+    </p>
+    <button onclick="document.getElementById('modal').classList.remove('show')">¡Amén! 🙏</button>
+</div>
+
+<script>
+const GRID_SIZE = 15;
+const gridData = [
+  ['L','A','T','I','R','A','N','O','D','R','E','P','Q','W','Z'],
+  ['B','N','A','L','A','B','A','N','Z','A','A','F','G','H','J'],
+  ['S','L','M','J','S','F','A','T','I','T','A','X','C','V','S'],
+  ['R','G','E','C','A','B','N','M','A','Q','N','E','R','S','A'],
+  ['E','U','D','L','R','H','G','D','L','S','O','Z','A','C','N'],
+  ['N','A','I','I','I','P','O','K','I','H','I','N','B','N','I'],
+  ['U','D','T','E','O','R','Y','A','B','O','S','L','R','O','D'],
+  ['N','A','A','F','A','H','Z','B','E','P','E','O','F','N','A'],
+  ['C','L','C','C','A','N','A','F','R','E','C','A','L','S','D'],
+  ['I','U','I','E','A','S','A','G','A','T','R','V','E','A','E'],
+  ['A','O','O','B','I','T','O','L','C','I','E','J','C','I','R'],
+  ['N','E','N','L','I','C','A','T','I','C','T','A','H','C','Y'],
+  ['I','L','I','M','R','I','A','S','O','I','N','I','A','A','K'],
+  ['A','G','E','R','T','N','E','X','N','O','I','C','D','R','G'],
+  ['A','E','R','E','G','R','I','N','O','N','W','A','E','G','T']
+];
+
+const words = [
+  {word: 'ALABANZA', row: 0, col: 0, dr: 0, dc: 1, clue: 'Oración alegre que reconoce a Dios por lo que Él es, muy típica en las asambleas carismáticas'},
+  {word: 'ADORACION', row: 2, col: 0, dr: 1, dc: 0, clue: 'Silencio profundo y reverencia ante la presencia real de Jesús, especialmente en el Santísimo'},
+  {word: 'GRACIAS', row: 2, col: 5, dr: 0, dc: 1, clue: 'Oración que reconoce los dones recibidos; el Papa Francisco dice que mantiene el corazón agradecido'},
+  {word: 'PERDON', row: 4, col: 4, dr: 0, dc: 1, clue: 'Oración del corazón arrepentido que reconoce su fragilidad ante la Misericordia de Dios'},
+  {word: 'SANIDAD', row: 6, col: 2, dr: 0, dc: 1, clue: 'Súplica al Dios Médico para restaurar las heridas del alma (interior) o los dolores del cuerpo (física)'},
+  {word: 'LIBERACION', row: 8, col: 0, dr: 0, dc: 1, clue: 'Clamor que invoca el Nombre de Jesús para romper ataduras, opresiones o influencias del mal'},
+  {word: 'ENTREGA', row: 10, col: 3, dr: 0, dc: 1, clue: 'Oración de santo abandono total en las manos del Padre, diciendo "Hágase tu voluntad"'},
+  {word: 'FLECHA', row: 1, col: 10, dr: 1, dc: 0, clue: 'Oración jaculatoria; frase cortísima que se lanza a Dios en medio de la rutina diaria'},
+  {word: 'PETICION', row: 12, col: 1, dr: 0, dc: 1, clue: 'Acto de humildad donde expresamos nuestras necesidades materiales o espirituales al Señor'},
+  {word: 'INTERCESION', row: 14, col: 0, dr: 0, dc: 1, clue: 'Oración caritativa donde se pide en favor de un hermano, imitando a Jesús ante el Padre'},
+  {word: 'MEDITACION', row: 0, col: 12, dr: 1, dc: 0, clue: 'Búsqueda orante que moviliza la mente, la imaginación y el corazón con la Palabra de Dios'},
+  {word: 'RENUNCIA', row: 3, col: 3, dr: 1, dc: 1, clue: 'Acto de la voluntad donde se rechaza formalmente al pecado, al enemigo y a lo que aleja de la fe'}
+];
+
+const grid = document.getElementById('grid');
+const cells = [];
+for (let r = 0; r < GRID_SIZE; r++) {
+  cells[r] = [];
+  for (let c = 0; c < GRID_SIZE; c++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.textContent = gridData[r][c];
+    cell.dataset.row = r;
+    cell.dataset.col = c;
+    grid.appendChild(cell);
+    cells[r][c] = cell;
+  }
+}
+
+const clueList = document.getElementById('clueList');
+const clueElements = {};
+words.forEach((w, i) => {
+  const div = document.createElement('div');
+  div.className = 'clue';
+  div.id = 'clue-' + i;
+  div.innerHTML = `<strong>${i+1}.</strong> ${w.clue}`;
+  clueList.appendChild(div);
+  clueElements[i] = div;
+});
+
+let selecting = false;
+let selectedCells = [];
+let foundWords = new Set();
+
+function clearSelection() {
+  selectedCells.forEach(({r, c}) => {
+    if (!cells[r][c].classList.contains('found')) {
+      cells[r][c].classList.remove('selecting');
+    }
+  });
+  selectedCells = [];
+}
+
+function addCell(r, c) {
+  if (selectedCells.some(p => p.r === r && p.c === c)) return;
+  if (selectedCells.length === 0) {
+    selectedCells.push({r, c});
+    cells[r][c].classList.add('selecting');
+    return;
+  }
+  const last = selectedCells[selectedCells.length - 1];
+  const dr = r - last.r;
+  const dc = c - last.c;
+  if (Math.abs(dr) > 1 || Math.abs(dc) > 1) return;
+  if (dr === 0 && dc === 0) return;
+  if (selectedCells.length >= 2) {
+    const prev = selectedCells[selectedCells.length - 2];
+    const prevDr = last.r - prev.r;
+    const prevDc = last.c - prev.c;
+    if (prevDr !== dr || prevDc !== dc) return;
+  }
+  selectedCells.push({r, c});
+  cells[r][c].classList.add('selecting');
+}
+
+function checkWord() {
+  if (selectedCells.length < 3) {
+    clearSelection();
+    return;
+  }
+  const selectedLetters = selectedCells.map(p => gridData[p.r][p.c]).join('');
+  const reversed = selectedLetters.split('').reverse().join('');
+  for (let i = 0; i < words.length; i++) {
+    if (foundWords.has(i)) continue;
+    if (selectedLetters === words[i].word || reversed === words[i].word) {
+      foundWords.add(i);
+      selectedCells.forEach(({r, c}) => {
+        cells[r][c].classList.remove('selecting');
+        cells[r][c].classList.add('found');
+      });
+      clueElements[i].classList.add('found');
+      document.getElementById('progress').textContent = `${foundWords.size} / ${words.length} palabras`;
+      selectedCells = [];
+      if (foundWords.size === words.length) {
+        setTimeout(() => {
+          document.getElementById('modal').classList.add('show');
+        }, 800);
+      }
+      return;
+    }
+  }
+  clearSelection();
+}
+
+function getCellFromPoint(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (el && el.classList.contains('cell')) {
+    return {r: parseInt(el.dataset.row), c: parseInt(el.dataset.col)};
+  }
+  return null;
+}
+
+grid.addEventListener('mousedown', (e) => {
+  const cell = e.target.closest('.cell');
+  if (!cell) return;
+  selecting = true;
+  clearSelection();
+  addCell(parseInt(cell.dataset.row), parseInt(cell.dataset.col));
+  e.preventDefault();
+});
+
+document.addEventListener('mousemove', (e) => {
+  if (!selecting) return;
+  const pos = getCellFromPoint(e.clientX, e.clientY);
+  if (pos) addCell(pos.r, pos.c);
+});
+
+document.addEventListener('mouseup', () => {
+  if (!selecting) return;
+  selecting = false;
+  checkWord();
+});
+
+grid.addEventListener('touchstart', (e) => {
+  const touch = e.touches[0];
+  const pos = getCellFromPoint(touch.clientX, touch.clientY);
+  if (!pos) return;
+  selecting = true;
+  clearSelection();
+  addCell(pos.r, pos.c);
+  e.preventDefault();
+}, {passive: false});
+
+grid.addEventListener('touchmove', (e) => {
+  if (!selecting) return;
+  const touch = e.touches[0];
+  const pos = getCellFromPoint(touch.clientX, touch.clientY);
+  if (pos) addCell(pos.r, pos.c);
+  e.preventDefault();
+}, {passive: false});
+
+grid.addEventListener('touchend', (e) => {
+  if (!selecting) return;
+  selecting = false;
+  checkWord();
+  e.preventDefault();
+});
+</script>
+</body>
+</html>
